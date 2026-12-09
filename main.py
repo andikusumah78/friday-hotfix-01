@@ -11,13 +11,23 @@ Pure Python stdlib, no network, deterministic.
 
 import os
 
-ENTRY = "hotfix: Friday 5pm deploy broke checkout; reverted before weekend"
+OUTPUT_PATH = "/output/entry.txt"
+MAX_CHARS = 100
+
+# The commit subject, assembled from its two halves: what broke, and
+# that it is fixed before the weekend starts.
+SUBJECT = " ".join(
+    [
+        "hotfix: Friday 5pm deploy broke checkout;",
+        "reverted before weekend",
+    ]
+)
 
 
-def main():
-    line = ENTRY
-    if not 1 <= len(line) <= 100:
-        raise SystemExit("entry line must be 1-100 characters")
+def validate(line):
+    """Check the line reads as one valid commit subject for the gate."""
+    if not 1 <= len(line) <= MAX_CHARS:
+        raise SystemExit("entry line must be 1-%d characters" % MAX_CHARS)
     if not line.strip():
         raise SystemExit("entry line must not be only whitespace")
     if "\n" in line or "\r" in line:
@@ -26,17 +36,24 @@ def main():
         raise SystemExit("entry line must not contain control characters")
     if line != line.strip():
         raise SystemExit("entry line must not start or end with whitespace")
-    os.makedirs("/output", exist_ok=True)
-    path = "/output/entry.txt"
+
+
+def write_entry(line, path):
+    """Write the line and read it back: the gate reads this exact file."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as handle:
         handle.write(line + "\n")
-    # Read it back: the gate reads this exact file, so confirm what landed.
     with open(path, encoding="utf-8") as handle:
         content = handle.read()
     if content != line + "\n":
         raise SystemExit("entry.txt does not match the entry line")
     if content.count("\n") != 1:
         raise SystemExit("entry.txt must hold exactly one line")
+
+
+def main():
+    validate(SUBJECT)
+    write_entry(SUBJECT, OUTPUT_PATH)
 
 
 if __name__ == "__main__":
